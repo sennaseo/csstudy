@@ -8,7 +8,7 @@
 // 탭하면 움찔, 끌면 고개 돌림, 길게 누르면 쓰다듬기 — 전부 iframe 안에서 처리한다.
 //
 // 버튼 → iframe 으로 postMessage (iframe 이 'ready' 를 보낸 뒤에만):
-// - 🍪 간식 주기: mode eat → EAT_MS 뒤 idle
+// - 🍪 간식 주기: 쿠키 1개 소모, mode eat → EAT_MS 뒤 idle (쿠키는 문제를 맞히면 1개씩 — addCookie)
 // - 🧶 놀아주기: pulse (한 번 통통)
 // - 💤 잠자기:   sleep on/off (눈 감은 얼굴 유지). 간식·놀기를 누르면 깬다.
 //
@@ -25,12 +25,12 @@ const SRC = `${import.meta.env.BASE_URL}mascot.html`;
 const EAT_MS = 7000; // 간식 한 번 = 쿠키 먹는 동작 두 바퀴쯤 (eat 클립 3.6초 루프)
 const KEY = "csstudy-pet";
 
-type Pet = { food: number; mood: number; xp: number; level: number; at: number };
+type Pet = { food: number; mood: number; xp: number; level: number; cookies: number; at: number };
 
 const clamp = (n: number) => Math.max(0, Math.min(100, n));
 
 function load(): Pet {
-  const fresh: Pet = { food: 60, mood: 60, xp: 0, level: 1, at: Date.now() };
+  const fresh: Pet = { food: 60, mood: 60, xp: 0, level: 1, cookies: 3, at: Date.now() };
   let p = fresh;
   try {
     p = { ...fresh, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
@@ -39,6 +39,12 @@ function load(): Pet {
   }
   const hours = (Date.now() - p.at) / 3_600_000;
   return { ...p, food: clamp(p.food - hours * 4), mood: clamp(p.mood - hours * 3), at: Date.now() };
+}
+
+/** 문제를 맞히면 퀴즈 화면이 부른다 — 쿠키 1개 적립 (간식 주기에 쓴다). */
+export function addCookie() {
+  const p = load();
+  localStorage.setItem(KEY, JSON.stringify({ ...p, cookies: p.cookies + 1 }));
 }
 
 export function MascotStage() {
@@ -58,7 +64,15 @@ export function MascotStage() {
         xp -= 100;
         level++;
       }
-      return { ...p, food: clamp(p.food + (d.food ?? 0)), mood: clamp(p.mood + (d.mood ?? 0)), xp, level, at: Date.now() };
+      return {
+        ...p,
+        food: clamp(p.food + (d.food ?? 0)),
+        mood: clamp(p.mood + (d.mood ?? 0)),
+        cookies: p.cookies + (d.cookies ?? 0),
+        xp,
+        level,
+        at: Date.now(),
+      };
     });
 
   const send = (msg: object) => frame.current?.contentWindow?.postMessage(msg, "*");
@@ -89,9 +103,10 @@ export function MascotStage() {
   }, [eating]);
 
   const feed = () => {
+    if (pet.cookies < 1) return;
     setSleeping(false);
     setEating(true);
-    gain({ food: 25, xp: 10 });
+    gain({ food: 25, xp: 10, cookies: -1 });
   };
   const play = () => {
     setSleeping(false);
@@ -122,7 +137,12 @@ export function MascotStage() {
         className="block h-[min(34vh,290px)] w-full border-0 bg-transparent"
       />
       <div className="mt-2 grid grid-cols-3 gap-2">
-        <Action icon="🍪" label={eating ? "먹는 중…" : "간식 주기"} onClick={feed} disabled={!ready || eating} />
+        <Action
+          icon="🍪"
+          label={eating ? "먹는 중…" : `간식 주기 ${pet.cookies}`}
+          onClick={feed}
+          disabled={!ready || eating || pet.cookies < 1}
+        />
         <Action icon="🧶" label="놀아주기" onClick={play} disabled={!ready || eating} />
         <Action
           icon={sleeping ? "☀️" : "💤"}

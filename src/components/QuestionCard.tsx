@@ -45,6 +45,7 @@ import { findCharacter, stageOf } from "../data/characters";
 import { gradeTyping, keyTermsOf, shuffle, summaryOf } from "../utils/exercise";
 import { intervalOf } from "../utils/srs";
 import { Confetti } from "./Confetti";
+import { addCookie } from "./MascotStage";
 import { playSound, isMuted, toggleMute, vibrate } from "../utils/sound";
 
 // ─── XP 표시값 — 스토어의 XP_BY_STATUS 와 같은 값을 쓴다 ───
@@ -698,7 +699,8 @@ export function QuestionCard() {
       setBurstId((b) => b + 1);
       playSound("correct");
       vibrate(30);
-      setFloatText(nextCombo >= 2 ? `+${xp} 🔥x${nextCombo}` : `+${xp}`);
+      addCookie();
+      setFloatText(nextCombo >= 2 ? `+${xp} 🔥x${nextCombo} 🍪+1` : `+${xp} 🍪+1`);
     } else {
       setShake(true);
       playSound("wrong");
