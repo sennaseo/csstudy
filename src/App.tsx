@@ -5,7 +5,7 @@
 //     · quiz           : 문제 풀이 — 상단바(닫기/진행도/하트) + 퀴즈 카드
 //     · lessonComplete : 레슨 완료(또는 실패) 화면
 // - 탭 화면(TabsScreen) 안의 6개 화면 (store 의 tab) — 탭바 버튼은 5개:
-//     · home       : HomeScreen — 오늘의 퀘스트 · 버디 · 미션/실무 · 복습 · 오늘의 운세 · 트랙/난이도(접힘)
+//     · home       : HomeScreen — 3D 고양이 · 오늘의 5문제 · 난이도
 //     · quiz       : 트랙 진행도 + 감긴 길(스킬 패스)
 //     · practice   : 실무 — BackendQuest 프로토타입 iframe
 //     · notes      : 공부노트 — 과목 > 단원 > 노트 목록과 노트 상세(NotesScreen)

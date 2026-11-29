@@ -1,8 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 
-// 본문·보기·버튼·숫자에 쓰는 시스템 산세리프 스택.
-// 새 웹폰트를 받지 않으니 용량 0, 오프라인에서도 항상 같다.
+// 본문·보기·버튼·숫자에 쓰는 산세리프 스택 — Pretendard(앱 내장, index.css) 먼저, 없으면 시스템.
 const SYSTEM_SANS = [
+  "Pretendard",
   "system-ui",
   "-apple-system",
   "Segoe UI",
