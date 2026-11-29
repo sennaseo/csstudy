@@ -150,11 +150,9 @@ void main(){
     col = mix(col, vec3(0.30, 0.10, 0.055)*(0.8 + 0.35*d), smoothstep(0.05, -0.85, p.y)); // warm lighter-brown lower half (icon)
     col = mix(col, vec3(0.62, 0.30, 0.24), 0.8*uEyeP.y*smoothstep(0.38, 0.0, length((p - vec2(-0.42, -0.5))*vec2(1.0, 1.15)))); // soft warm glow, lower-outer
     col = mix(col, vec3(0.03, 0.01, 0.008), uEyeP.z*smoothstep(0.84, 0.95, r)); // thin dark outline
-    float h = length((p - vec2(0.4, 0.5))*vec2(1.0, 0.92));
-    col = mix(col, vec3(0.6, 0.64, 0.79), 0.45*uEyeP.w*smoothstep(0.36, 0.24, h)); // big highlight, upper-inner: soft bluish halo + white core
-    col = mix(col, vec3(1.0), smoothstep(0.25, 0.22, h));
-    col = mix(col, vec3(1.0), smoothstep(0.095, 0.07, length(p - vec2(0.52, 0.08)))); // small dot under it
-    col = mix(col, vec3(1.0, 0.93, 0.93), smoothstep(0.22, 0.13, length(p - vec2(-0.42, -0.45)))); // 2nd-largest highlight: soft warm-white glint in the lower-outer glow
+    float h = length((p - vec2(0.28, 0.42))*vec2(1.0, 0.92));
+    col = mix(col, vec3(0.6, 0.64, 0.79), 0.45*uEyeP.w*smoothstep(0.27, 0.17, h)); // one small highlight, upper-inner: soft bluish halo + white core (the icon's bigger highlight + dot + lower glint read as too sparkly -> back to this)
+    col = mix(col, vec3(1.0), smoothstep(0.185, 0.155, h));
   }
   if (uRim > 0.0) { // U outline in the mesh's own (pre-morph, glTF y-up) coords = shape_tripo.py mouth_u(): half-width 0.95, straight sides above y=-0.173 (mouth_u() prints zc), round bottom (radius 0.756 = 0.95*scale x/z) below; the mesh is a bit larger, outside the U is cut away
     vec2 m = vec2(vLP.x/0.95, vLP.y);
@@ -162,7 +160,7 @@ void main(){
     if (u > 1.0) discard; // visible mouth = exactly this U -> even outline all around
     // nothing above the ω line's centerline (morphed coords; shape_tripo.py omega_tube() prints OMEGA_CLIP: see the constants on the clipY line).
     // The squashed mouth (nom / chewB) otherwise pokes out above the line
-    float clipY = 0.541 + 0.286*pow(max(0.0, 0.66 - 0.705*abs(vMP.x))/0.66, 1.8); // OMEGA_CLIP from shape_tripo.py omega_tube(): bottom 0.521 (+0.02), rise 0.286, slope 0.705, low 0.66, power 1.8
+    float clipY = 0.522 + 0.286*pow(max(0.0, 0.66 - 0.705*abs(vMP.x))/0.66, 1.8); // OMEGA_CLIP from shape_tripo.py omega_tube(): bottom 0.502 (+0.02), rise 0.286, slope 0.705, low 0.66, power 1.8
     if (vMP.y > clipY) discard;
     float tg = smoothstep(0.05, -0.05, m.y - 0.05 + 0.3*m.x*m.x); // broad round-topped tongue filling most of the U
     col = mix(col, vec3(0.93, 0.42, 0.5)*(0.85 + 0.2*d)*(1.0 - 0.12*smoothstep(0.07, 0.0, abs(m.x))*smoothstep(-0.5, 0.2, m.y)), tg); // + faint center groove
