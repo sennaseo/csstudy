@@ -134,7 +134,7 @@ export function MascotStage() {
         title="마스코트 고양이 — 눌러 보거나 길게 눌러 쓰다듬어 보세요"
         // 장식이라 키보드 탭 순서에선 뺀다 (손가락으로만 노는 공간)
         tabIndex={-1}
-        className="block h-[min(34vh,290px)] w-full border-0 bg-transparent"
+        className="block h-[clamp(140px,calc(100dvh_-_560px_-_env(safe-area-inset-top)_-_env(safe-area-inset-bottom)),300px)] w-full border-0 bg-transparent"
       />
       <div className="mt-2 grid grid-cols-3 gap-2">
         <Action
