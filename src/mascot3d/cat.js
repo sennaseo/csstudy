@@ -216,6 +216,13 @@ const q = (k) => new URLSearchParams(location.search).get(k); // ?sat=&bright=&s
 export function buildCat({ gltf, rand, shells }) {
   const model = gltf.scene;
   const node = (n) => model.getObjectByName(n);
+  // csStudy: eyes a touch closer together (?eyeIn = fraction of the gap removed). Before the fur-clearing
+  // uniforms (uEyeL/R) are read, so the bare spots move with the eyes.
+  const eyeL = node('CAT_eye_L'), eyeR = node('CAT_eye_R');
+  const eyeMid = eyeL.position.clone().add(eyeR.position).multiplyScalar(0.5);
+  const eyeIn = Number(q('eyeIn') ?? 0.05);
+  eyeL.position.lerp(eyeMid, eyeIn);
+  eyeR.position.lerp(eyeMid, eyeIn);
   model.updateMatrixWorld(true);
   const body = node('CAT_body');
   const inBody = (n) => body.worldToLocal(node(n).getWorldPosition(new THREE.Vector3()));
