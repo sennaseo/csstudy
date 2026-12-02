@@ -40,7 +40,6 @@ import type {
   Question,
   TypingExercise,
 } from "../types";
-import { CATEGORY_EMOJI } from "../data/questions";
 import { findCharacter, stageOf } from "../data/characters";
 import { gradeTyping, keyTermsOf, shuffle, summaryOf } from "../utils/exercise";
 import { intervalOf } from "../utils/srs";
@@ -73,82 +72,87 @@ function pickLine(lines: string[], seed: string): string {
 }
 
 // ─── 유형 공통: 스타일 헬퍼 ─────────────────────────────────
+// 토스풍 차분한 톤: 회색 버튼 + 흰 카드 + 검정 Primary. 색 토큰은 tailwind.config.js 의 q.*
 
-/** 답안 카드의 5단 상태 스타일.
- *  대기 / 선택 / 정답 / 내가 고른 오답 / 나머지(dim)
- *
- *  border-2 border-b-4 조합이 핵심이다:
- *  옆·위는 2px 얇은 선, 아래만 4px 두껍게 → "카드에 두께가 있다"는 착시.
- *  색만으로 상태를 알리지 않도록 왼쪽에 StateDot(○ ● ✓ ✕)을 같이 둔다. */
+/** 답안 버튼의 5단 상태 스타일.
+ *  대기(회색) / 선택(검정 테두리) / 정답(초록) / 내가 고른 오답(빨강) / 나머지(흐리게)
+ *  색만으로 상태를 알리지 않도록 오른쪽에 "정답"/"내 답" 글자를 같이 둔다. */
 // break-keep = 한국어를 단어(어절) 단위로만 줄바꿈. 없으면 "…이다/다" 처럼
 // 한 글자만 둘째 줄로 떨어지는 고아 줄바꿈이 생긴다.
-// min-h-[52px] = 손가락으로 누르기 편한 최소 높이. 글이 길면 여러 줄로 늘어난다.
+// min-h-[54px] = 손가락으로 누르기 편한 높이. 글이 길면 여러 줄로 늘어난다.
 const BTN_BASE =
-  "btn-3d flex w-full items-center gap-3 break-keep rounded-xl border-2 border-b-4 px-4 py-3 min-h-[52px] text-left text-base font-semibold leading-snug transition-colors duration-150 ";
-const BTN_IDLE = BTN_BASE + "border-ink-200 bg-white text-ink-700 hover:bg-ink-100";
-/** 선택됨 — 파랑 테두리 + 아주 옅은 파란 틴트. 아직 채점 전이라는 신호. */
-const BTN_PICKED = BTN_BASE + "border-accent bg-accent-soft text-accent-dim";
-/** 정답 — 초록 + 살짝 "톡" 커지는 check 애니메이션 1회. */
-const BTN_RIGHT =
-  BTN_BASE + "animate-check border-duo-green-dim bg-duo-green-soft text-duo-green-ink";
-const BTN_WRONG = BTN_BASE + "border-duo-red-dim bg-duo-red-soft text-duo-red-ink";
-const BTN_DIM = BTN_BASE + "border-ink-200 bg-white text-ink-500";
+  "q-press flex w-full items-center gap-3 break-keep rounded-[14px] px-3.5 py-3 min-h-[54px] text-left text-base font-medium leading-snug text-q-ink disabled:cursor-default ";
+const BTN_IDLE = BTN_BASE + "bg-q-btn hover:bg-q-hover";
+/** 선택됨 — 흰 바탕 + 검정 테두리. 아직 채점 전이라는 신호. */
+const BTN_PICKED = BTN_BASE + "bg-white ring-2 ring-inset ring-q-ink";
+const BTN_RIGHT = BTN_BASE + "bg-q-ok-bg ring-[1.5px] ring-inset ring-q-ok-line";
+const BTN_WRONG = BTN_BASE + "bg-q-ng-bg ring-[1.5px] ring-inset ring-q-ng-line";
+const BTN_DIM = BTN_BASE + "bg-q-btn opacity-[.45]";
+
+/** 검정 Primary 버튼(확인·다음) / 아직 누를 수 없을 때의 회색판. */
+const BTN_PRIMARY =
+  "q-press min-h-[54px] rounded-[14px] bg-q-ink px-5 text-base font-bold text-white hover:opacity-90";
+const BTN_PRIMARY_OFF =
+  "min-h-[54px] cursor-not-allowed rounded-[14px] bg-q-btn px-5 text-base font-bold text-q-muted";
 
 type DotState = "idle" | "picked" | "right" | "wrong" | "dim";
 
-/** 보기 왼쪽의 24px 동그라미 — 색을 못 구분해도 모양으로 상태를 알 수 있게.
- *  ○(대기) ●(선택) ✓(정답) ✕(오답). 번호는 숫자키가 있는 sm 이상에서만 보인다. */
-function StateDot({ state, index }: { state: DotState; index?: number }) {
+/** 보기 왼쪽의 24px 번호 배지 — 흰 네모 + 흐린 숫자. 선택=검정, 정답=초록, 오답=빨강으로 채워진다. */
+function NumBadge({ state, index }: { state: DotState; index: number }) {
   const cls = {
-    idle: "border-ink-300 bg-white text-ink-400",
-    picked: "border-accent bg-accent text-white",
-    right: "border-duo-green bg-duo-green text-white",
-    wrong: "border-duo-red bg-duo-red text-white",
-    dim: "border-ink-300 bg-white text-ink-400",
+    idle: "bg-white text-q-muted",
+    picked: "bg-q-ink text-white",
+    right: "bg-q-ok text-white",
+    wrong: "bg-q-ng text-white",
+    dim: "bg-white text-q-muted",
   }[state];
   return (
     <span
       aria-hidden
       className={
-        "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 font-round text-xs font-bold " +
-        cls
+        "flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] text-[13px] font-bold " + cls
       }
     >
-      {state === "right" ? "✓" : state === "wrong" ? "✕" : (
-        <span className="hidden sm:inline">{index}</span>
-      )}
+      {index}
     </span>
   );
 }
 
-/** 유형별 안내 문구 — 카테고리 옆에 한 줄로 붙는다. */
+/** 채점 후 보기 오른쪽 글자 — 색을 못 구분해도 어느 게 정답인지 읽힌다. */
+function Mark({ state }: { state: DotState }) {
+  if (state === "right") return <span className="shrink-0 text-[13px] font-bold text-q-ok">정답</span>;
+  if (state === "wrong") return <span className="shrink-0 text-[13px] font-bold text-q-ng">내 답</span>;
+  return null;
+}
+
+/** 유형별 안내 문구 — 분야 태그 옆에 흐리게 붙는다. */
 const PROMPT_BY_TYPE: Record<string, string> = {
-  choice: "맞는 설명을 고르세요",
-  blank: "빈칸에 들어갈 말을 고르세요",
-  ox: "맞으면 O, 틀리면 X",
-  typing: "빈칸의 용어를 입력하세요",
-  speak: "내 말로 직접 써서 설명해보세요",
-  match: "질문과 설명을 짝지으세요",
+  choice: "4지선다",
+  blank: "빈칸 채우기",
+  ox: "OX",
+  typing: "직접 입력",
+  speak: "내 말로 설명",
+  match: "짝 맞추기",
 };
 
 /** 하단 키보드 단축키 안내 — 물리 키보드가 있는 sm 이상에서만 보인다. */
 const KEY_HINT_BY_TYPE: Record<string, string> = {
-  choice: "⌨️ 1~4 로 고르고 Enter",
-  blank: "⌨️ 숫자키로 단어를 고르고 Enter",
-  ox: "⌨️ O / X 키로 바로 채점돼요",
+  choice: "1~4 로 고르고 Enter",
+  blank: "숫자키로 단어를 고르고 Enter",
+  ox: "O / X 키로 바로 채점돼요",
 };
 
 /** 자체 제출 버튼이 있는 유형(typing/speak/match)의 하단 한 줄.
  *  "위에서 답을 제출해주세요" 같은 빈 안내 대신, 그 유형에서 진짜 필요한 팁을 준다. */
 const SUBMIT_HINT_BY_TYPE: Record<string, string> = {
-  typing: "⌨️ 입력하고 Enter — 오타 1글자는 봐줘요",
-  speak: "✍️ 직접 써본 뒤 정답과 나란히 비교해요",
-  match: "🔗 4쌍을 모두 연결하면 자동으로 채점돼요",
+  typing: "입력하고 Enter — 오타 1글자는 봐줘요",
+  speak: "직접 써본 뒤 정답과 나란히 비교해요",
+  match: "4쌍을 모두 연결하면 자동으로 채점돼요",
 };
 
-/** 문장 카드(빈칸·타이핑·OX·매칭 공통) — 흰 카드 + 얇은 테두리. */
+/** 문장 상자(빈칸·타이핑·OX·매칭 공통) — 흰 카드 안의 연회색 상자. */
 const SENTENCE_CARD =
-  "rounded-2xl border border-ink-200 bg-white p-4 text-base font-semibold leading-relaxed text-ink-900";
+  "break-keep rounded-[14px] bg-q-btn p-4 text-base font-semibold leading-relaxed text-q-ink";
 
 // ─── ① 객관식 ──────────────────────────────────────────────
 // 탭 = 선택만. 채점은 부모의 "확인" 버튼이 한다.
@@ -185,7 +189,7 @@ function ChoiceView({
   };
 
   return (
-    <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="보기 목록">
+    <div className="flex flex-col gap-2" role="radiogroup" aria-label="보기 목록">
       {ex.choices.map((c, i) => {
         const st = stateOf(c);
         return (
@@ -198,8 +202,9 @@ function ChoiceView({
             aria-checked={c.qid === picked}
             className={CLS[st]}
           >
-            <StateDot state={st} index={i + 1} />
+            <NumBadge state={st} index={i + 1} />
             <span className="min-w-0 flex-1">{c.text}</span>
+            <Mark state={st} />
           </button>
         );
       })}
@@ -211,7 +216,7 @@ function ChoiceView({
       {!graded && (
         <button
           onClick={onGiveUp}
-          className="mt-1 min-h-11 self-center px-3 text-sm font-bold text-ink-500 underline decoration-ink-300 underline-offset-4 hover:text-ink-700"
+          className="mt-1 min-h-11 self-center px-3 text-sm font-semibold text-q-muted underline decoration-q-line underline-offset-4 hover:text-q-ink2"
         >
           모르겠어요
         </button>
@@ -237,27 +242,27 @@ function BlankView({
   // 빈칸 표시: 안 골랐으면 점선 밑줄, 골랐으면 그 단어를 넣어서 문장을 미리 읽어볼 수 있게.
   // 채점 전엔 파란 틴트(=가안), 채점 후엔 초록/빨강(=결과)으로 색이 바뀐다.
   const blankEl = !picked ? (
-    <span className="mx-1 inline-block min-w-[72px] border-b-2 border-dashed border-accent align-baseline">
+    <span className="mx-1 inline-block min-w-[72px] border-b-2 border-dashed border-q-muted align-baseline">
       &nbsp;
     </span>
   ) : (
     <span
       className={
-        "mx-1 rounded-lg px-2 py-0.5 font-extrabold " +
+        "mx-1 rounded-lg px-2 py-0.5 font-bold " +
         (!graded
-          ? "bg-accent-soft text-accent-dim"
+          ? "bg-white text-q-ink ring-2 ring-inset ring-q-ink"
           : picked === ex.answer
-          ? "bg-duo-green-soft text-duo-green-ink"
-          : "bg-duo-red-soft text-duo-red-ink line-through")
+          ? "bg-q-ok-bg text-q-ok"
+          : "bg-q-ng-bg text-q-ng line-through")
       }
     >
       {picked}
     </span>
   );
 
-  // 단어 칩은 짧아서 동그라미 인디케이터 대신, 채점 후 ✓/✕ 를 글자 뒤에 붙인다.
-  // 보기 버튼 스타일을 재사용하되 칩 크기(44px·rounded-lg)로만 덮어쓴다.
-  const CHIP = " !w-auto !min-h-11 !rounded-lg !py-2";
+  // 단어 칩은 짧아서 번호 배지 대신, 채점 후 ✓/✕ 를 글자 뒤에 붙인다.
+  // 보기 버튼 스타일을 재사용하되 칩 크기(44px·rounded-xl)로만 덮어쓴다.
+  const CHIP = " !w-auto !min-h-11 !rounded-xl !py-2 !gap-2";
   const wordCls = (w: string) => {
     if (!graded) return (w === picked ? BTN_PICKED : BTN_IDLE) + CHIP;
     if (w === ex.answer) return BTN_RIGHT + CHIP;
@@ -283,12 +288,12 @@ function BlankView({
             className={wordCls(w)}
           >
             {/* 숫자키 힌트라 모바일에선 숨김 — 객관식과 통일 */}
-            <span className="hidden font-round text-xs font-bold opacity-60 sm:inline">
-              {i + 1}
-            </span>
+            <span className="hidden text-[13px] font-bold text-q-muted sm:inline">{i + 1}</span>
             {w}
-            {graded && w === ex.answer && <span aria-hidden>✓</span>}
-            {graded && w === picked && w !== ex.answer && <span aria-hidden>✕</span>}
+            {graded && w === ex.answer && <span aria-hidden className="font-bold text-q-ok">✓</span>}
+            {graded && w === picked && w !== ex.answer && (
+              <span aria-hidden className="font-bold text-q-ng">✕</span>
+            )}
           </button>
         ))}
       </div>
@@ -312,20 +317,15 @@ function OxView({ ex, onGrade }: { ex: OxExercise; onGrade: (correct: boolean) =
     if (said === isO) return "wrong";
     return "dim";
   };
-  const btnCls = (isO: boolean) => {
-    const base =
-      "btn-3d flex min-h-24 flex-1 flex-col items-center justify-center gap-1 rounded-xl border-2 border-b-4 transition-colors duration-150 ";
-    return (
-      base +
-      {
-        idle: "border-ink-200 bg-white text-ink-700 hover:bg-ink-100",
-        picked: "border-accent bg-accent-soft text-accent-dim",
-        right: "animate-check border-duo-green-dim bg-duo-green-soft text-duo-green-ink",
-        wrong: "border-duo-red-dim bg-duo-red-soft text-duo-red-ink",
-        dim: "border-ink-200 bg-white text-ink-500",
-      }[stateOf(isO)]
-    );
+  // 보기 버튼 상태 스타일을 그대로 쓰고, 큰 정사각형 모양으로만 덮어쓴다.
+  const CLS: Record<DotState, string> = {
+    idle: BTN_IDLE,
+    picked: BTN_PICKED,
+    right: BTN_RIGHT,
+    wrong: BTN_WRONG,
+    dim: BTN_DIM,
   };
+  const SQUARE = " min-h-[120px] flex-1 !flex-col !justify-center !gap-0.5 !text-center";
 
   const oxButton = (isO: boolean) => {
     const st = stateOf(isO);
@@ -335,12 +335,28 @@ function OxView({ ex, onGrade }: { ex: OxExercise; onGrade: (correct: boolean) =
         disabled={graded}
         role="radio"
         aria-checked={said === isO}
-        aria-label={isO ? "맞아요 (O)" : "틀려요 (X)"}
-        className={btnCls(isO)}
+        aria-label={isO ? "맞아요 (O)" : "아니에요 (X)"}
+        className={CLS[st] + SQUARE}
       >
-        <span className="text-4xl font-extrabold leading-none">{isO ? "O" : "X"}</span>
-        <span className="text-sm font-bold">
-          {st === "right" ? "✓ 정답" : st === "wrong" ? "✕ 내 선택" : isO ? "맞아요" : "틀려요"}
+        <span
+          className={
+            "text-[44px] font-extrabold leading-none tracking-normal " +
+            (st === "right" ? "text-q-ok" : st === "wrong" ? "text-q-ng" : "")
+          }
+        >
+          {isO ? "O" : "X"}
+        </span>
+        <span
+          className={
+            "text-[13px] " +
+            (st === "right"
+              ? "font-bold text-q-ok"
+              : st === "wrong"
+              ? "font-bold text-q-ng"
+              : "font-medium text-q-muted")
+          }
+        >
+          {st === "right" ? "정답" : st === "wrong" ? "내 답" : isO ? "맞아요" : "아니에요"}
         </span>
       </button>
     );
@@ -348,8 +364,8 @@ function OxView({ ex, onGrade }: { ex: OxExercise; onGrade: (correct: boolean) =
 
   return (
     <div className="flex flex-col gap-4">
-      <div className={SENTENCE_CARD}>💬 {ex.statement}</div>
-      <div className="flex gap-3" role="radiogroup" aria-label="맞으면 O, 틀리면 X">
+      <div className={SENTENCE_CARD}>{ex.statement}</div>
+      <div className="flex gap-2.5" role="radiogroup" aria-label="맞으면 O, 틀리면 X">
         {oxButton(true)}
         {oxButton(false)}
       </div>
@@ -387,12 +403,12 @@ function TypingView({
         {ex.before}
         <span
           className={
-            "mx-1 inline-block rounded-lg px-2 py-0.5 font-extrabold " +
+            "mx-1 inline-block rounded-lg px-2 py-0.5 font-bold " +
             (!graded
-              ? "border-b-2 border-dashed border-accent"
+              ? "border-b-2 border-dashed border-q-muted text-q-muted"
               : correct
-              ? "bg-duo-green-soft text-duo-green-ink"
-              : "bg-duo-red-soft text-duo-red-ink")
+              ? "bg-q-ok-bg text-q-ok"
+              : "bg-q-ng-bg text-q-ng")
           }
         >
           {graded ? input : "?"}
@@ -414,17 +430,16 @@ function TypingView({
           }}
           disabled={graded}
           placeholder="용어 입력"
-          className="h-12 w-full min-w-0 rounded-xl border-2 border-ink-200 bg-white px-4 text-base font-semibold text-ink-900 outline-none transition-colors focus:border-accent disabled:bg-ink-100 disabled:text-ink-500"
+          // 포커스 표시는 전역 파란 outline 대신 검정 링(카드 톤에 맞춤) — 키보드 사용자도 보인다.
+          className="h-[54px] w-full min-w-0 rounded-[14px] bg-q-btn px-4 text-base font-semibold text-q-ink outline-none ring-inset transition-shadow placeholder:text-q-muted focus:ring-2 focus:ring-q-ink focus-visible:outline-none disabled:text-q-ink2 disabled:ring-0"
         />
         <button
           onClick={submit}
           disabled={graded || input.trim() === ""}
           className={
-            "btn-3d min-h-12 shrink-0 rounded-xl border-b-4 px-5 text-base font-extrabold " +
+            "shrink-0 " +
             // 비활성은 opacity 가 아니라 "진짜 회색"으로 갈아끼운다.
-            (graded || input.trim() === ""
-              ? "border-ink-300 bg-ink-200 text-ink-400"
-              : "border-duo-green-dim bg-duo-green text-white hover:brightness-105")
+            (graded || input.trim() === "" ? BTN_PRIMARY_OFF : BTN_PRIMARY)
           }
         >
           확인
@@ -466,7 +481,7 @@ function SpeakView({ q, onGrade }: { q: Question; onGrade: (correct: boolean) =>
             rows={5}
             autoFocus
             placeholder="면접관에게 설명하듯 내 말로 써 보세요. 한두 문장이면 충분해요."
-            className="w-full resize-y rounded-2xl border-2 border-ink-200 bg-white p-4 text-base leading-relaxed text-ink-900 outline-none transition-colors placeholder:text-ink-400 focus:border-accent"
+            className="w-full resize-y rounded-[14px] bg-q-btn p-4 text-base leading-relaxed text-q-ink outline-none ring-inset transition-shadow placeholder:text-q-muted focus:ring-2 focus:ring-q-ink focus-visible:outline-none"
           />
           <button
             onClick={() => {
@@ -474,13 +489,8 @@ function SpeakView({ q, onGrade }: { q: Question; onGrade: (correct: boolean) =>
               setRevealed(true);
             }}
             disabled={!enough}
-            // "확인" 버튼 = Primary CTA (초록). 덜 썼으면 진짜 회색.
-            className={
-              "btn-3d min-h-14 w-full rounded-xl border-b-4 px-4 text-base font-extrabold " +
-              (enough
-                ? "border-duo-green-dim bg-duo-green text-white hover:brightness-105"
-                : "border-ink-300 bg-ink-200 text-ink-400")
-            }
+            // "확인" 버튼 = 검정 Primary. 덜 썼으면 진짜 회색.
+            className={"w-full " + (enough ? BTN_PRIMARY : BTN_PRIMARY_OFF)}
           >
             {enough ? "다 썼어요 — 정답과 비교 🔍" : `조금 더 써 보세요 (${text.trim().length}/${MIN_WRITE}자)`}
           </button>
@@ -488,20 +498,20 @@ function SpeakView({ q, onGrade }: { q: Question; onGrade: (correct: boolean) =>
       ) : (
         <>
           <div className="flex flex-col gap-1.5">
-            <span className="px-1 text-xs font-extrabold text-ink-500">✍️ 내가 쓴 답</span>
-            <div className="whitespace-pre-wrap rounded-2xl border border-ink-200 bg-ink-100 p-4 text-[15px] leading-relaxed text-ink-900">
+            <span className="px-1 text-[13px] font-bold text-q-muted">내가 쓴 답</span>
+            <div className="whitespace-pre-wrap break-keep rounded-[14px] bg-q-btn p-4 text-[15px] leading-[1.7] text-q-ink">
               {text}
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <span className="px-1 text-xs font-extrabold text-duo-green-ink">✅ 모범 답안</span>
-            <div className="rounded-2xl border border-duo-green-dim bg-duo-green-tint p-4 text-[15px] leading-relaxed text-ink-700">
+            <span className="px-1 text-[13px] font-bold text-q-ok">모범 답안</span>
+            <div className="break-keep rounded-[14px] bg-q-ok-bg p-4 text-[15px] leading-[1.7] text-q-ink2 ring-[1.5px] ring-inset ring-q-ok-line">
               {q.answer}
             </div>
           </div>
           {terms.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 px-1">
-              <span className="text-xs font-extrabold text-ink-500">
+              <span className="text-[13px] font-bold text-q-muted">
                 핵심 단어 {hit.length}/{terms.length}
               </span>
               {terms.map((t) => {
@@ -510,8 +520,8 @@ function SpeakView({ q, onGrade }: { q: Question; onGrade: (correct: boolean) =>
                   <span
                     key={t}
                     className={
-                      "rounded-full px-2.5 py-0.5 text-xs font-bold " +
-                      (ok ? "bg-duo-green-soft text-duo-green-ink" : "bg-ink-100 text-ink-500")
+                      "rounded-lg px-2.5 py-0.5 text-[13px] font-bold " +
+                      (ok ? "bg-q-ok-bg text-q-ok" : "bg-q-btn text-q-ink2")
                     }
                   >
                     {ok ? "✓ " : ""}
@@ -521,20 +531,17 @@ function SpeakView({ q, onGrade }: { q: Question; onGrade: (correct: boolean) =>
               })}
             </div>
           )}
-          <p className="text-center text-xs font-bold text-ink-500">
+          <p className="break-keep text-center text-[13px] font-medium text-q-muted">
             내 설명, 핵심을 짚었나요? (단어가 달라도 뜻이 맞으면 맞은 거예요)
           </p>
-          <div className="sticky bottom-0 flex gap-3 bg-paper py-2">
-            <button
-              onClick={() => onGrade(true)}
-              className="btn-3d min-h-12 flex-1 rounded-xl border-b-4 border-duo-green-dim bg-duo-green px-2 text-sm font-extrabold text-white hover:brightness-105"
-            >
-              ✓ 맞게 썼어요
+          <div className="sticky bottom-0 flex gap-2 bg-white py-2">
+            <button onClick={() => onGrade(true)} className={BTN_PRIMARY + " flex-1 !px-2"}>
+              맞게 썼어요
             </button>
-            {/* "아직 헷갈려요"는 잘못이 아니다 — 빨강 대신 중립 흰 버튼. */}
+            {/* "아직 헷갈려요"는 잘못이 아니다 — 빨강 대신 중립 회색 버튼. */}
             <button
               onClick={() => onGrade(false)}
-              className="btn-3d min-h-12 flex-1 rounded-xl border-2 border-b-4 border-ink-200 bg-white px-2 text-sm font-extrabold text-ink-700 hover:bg-ink-100"
+              className="q-press min-h-[54px] flex-1 rounded-[14px] bg-q-btn px-2 text-base font-bold text-q-ink hover:bg-q-hover"
             >
               아직 헷갈려요
             </button>
@@ -592,7 +599,7 @@ function MatchView({ ex, onGrade }: { ex: MatchExercise; onGrade: (correct: bool
   return (
     <div className="flex flex-col gap-3">
       {/* 진행 캡션 — 질문을 하나씩 주므로 "몇 개 남았나"를 대신 알려준다. */}
-      <p className="text-center font-round text-sm font-semibold tabular-nums text-ink-500">
+      <p className="text-center text-[13px] font-semibold tabular-nums text-q-muted">
         {Math.min(idx + 1, ex.pairs.length)} / {ex.pairs.length}
       </p>
 
@@ -600,7 +607,7 @@ function MatchView({ ex, onGrade }: { ex: MatchExercise; onGrade: (correct: bool
       <div className={SENTENCE_CARD}>{current ? `Q. ${current.term}` : "모두 연결했어요!"}</div>
 
       {/* 설명 4개 — 전폭이라 객관식 보기와 완전히 같은 조건이 된다. */}
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2">
         {defs.map((d) => (
           <button
             key={d.qid}
@@ -609,13 +616,17 @@ function MatchView({ ex, onGrade }: { ex: MatchExercise; onGrade: (correct: bool
             className={defCls(d.qid)}
           >
             <span className="min-w-0 flex-1">{d.def}</span>
-            {matched.has(d.qid) && <span aria-hidden>✓</span>}
+            {matched.has(d.qid) && (
+              <span aria-hidden className="shrink-0 font-bold text-q-ok">
+                ✓
+              </span>
+            )}
           </button>
         ))}
       </div>
 
       {mistakes > 0 && !graded && (
-        <p className="text-center text-sm font-bold text-duo-red-ink" aria-live="polite">
+        <p className="text-center text-sm font-semibold text-q-ng" aria-live="polite">
           앗, 실수 {mistakes}번 — 그래도 끝까지 연결해보자!
         </p>
       )}
@@ -868,19 +879,29 @@ export function QuestionCard() {
       <Confetti burstId={burstId} />
 
       {/* ── 본문: 여기만 스크롤된다 ── */}
-      <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-        <article key={q.id} className="animate-pop flex flex-col gap-3">
-          {/* 한 줄 머리: "⚛️ React · 맞는 설명을 고르세요" + 오른쪽 건너뛰기/음소거 */}
-          <header className="flex items-center justify-between gap-2">
-            <p className="min-w-0 text-sm font-semibold text-ink-500">
-              <span aria-hidden>{CATEGORY_EMOJI[q.category]} </span>
-              {q.category} · {PROMPT_BY_TYPE[exercise.type]}
+      {/* -mx-4 px-4 = 카드 그림자가 스크롤 상자 가장자리에서 잘리지 않게 옆 여백을 안쪽으로 들인다. */}
+      <div ref={scrollRef} className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 pt-1">
+        {/* 흰 카드 한 장 — 태그·제목·코드·보기가 모두 이 안에 있다. */}
+        <article
+          key={q.id}
+          className="q-enter flex flex-col rounded-[24px] bg-white px-[22px] pb-[22px] pt-[26px] shadow-q-card max-[380px]:rounded-[20px] max-[380px]:px-[18px] max-[380px]:pb-[18px] max-[380px]:pt-[22px]"
+        >
+          {/* 메타 줄: [분야 태그] 유형 + 오른쪽 건너뛰기/음소거 */}
+          <header className="mb-3.5 flex items-center justify-between gap-2">
+            <p className="flex min-w-0 items-center gap-2">
+              <span className="inline-flex h-[26px] min-w-0 items-center truncate rounded-lg bg-q-btn px-2.5 text-[13px] font-bold text-q-ink2">
+                {q.category}
+              </span>
+              <span className="shrink-0 text-[13px] font-medium text-q-muted">
+                {PROMPT_BY_TYPE[exercise.type]}
+              </span>
             </p>
-            <div className="flex shrink-0 items-center">
+            {/* -my-2.5 -mr-2 = 44px 터치 영역은 지키되 메타 줄 높이(26px)는 부풀리지 않는다. */}
+            <div className="-my-2.5 -mr-2 flex shrink-0 items-center">
               {mode === "random" && (
                 <button
                   onClick={pickRandom}
-                  className="min-h-11 rounded-full px-3 text-sm font-bold text-ink-500 transition-colors hover:bg-accent-soft hover:text-accent-dim"
+                  className="min-h-11 rounded-xl px-3 text-[13px] font-semibold text-q-muted transition-colors hover:bg-q-btn hover:text-q-ink"
                   title="다음 문제"
                 >
                   건너뛰기 →
@@ -892,7 +913,7 @@ export function QuestionCard() {
                 aria-label={muted ? "소리 켜기" : "소리 끄기"}
                 aria-pressed={muted}
                 title={muted ? "소리 켜기" : "소리 끄기"}
-                className="min-h-11 min-w-11 rounded-full text-base transition-colors hover:bg-accent-soft"
+                className="min-h-11 min-w-11 rounded-xl text-base transition-colors hover:bg-q-btn"
               >
                 {muted ? "🔇" : "🔊"}
               </button>
@@ -901,20 +922,21 @@ export function QuestionCard() {
 
           {/* 큰 제목을 생략하는 유형은 match 뿐 — 질문이 4개라 하나만 크게 띄울 수 없다.
               ox 는 판정문이 항상 이 문제에 대한 것이라 제목을 띄운다
-              (exercise.ts buildOxExercise 참고).
-              제목은 카드 없이 맨몸 — 상자를 하나 줄여 보기가 화면 안에 더 들어온다. */}
+              (exercise.ts buildOxExercise 참고). */}
           {showTitle && (
-            <h2 className="break-keep text-xl font-bold leading-snug text-ink-900">{q.question}</h2>
+            <h2 className="mb-[18px] break-keep text-[21px] font-bold leading-[1.45] tracking-[-0.025em] text-q-ink max-[380px]:text-[19px]">
+              {q.question}
+            </h2>
           )}
           {/* "코드 보고 맞히기" 지문. 보기 4개와 한 화면에 들어오게 높이 상한 + 안쪽 스크롤. */}
           {showTitle && q.quizCode && (
-            <pre className="max-h-[35dvh] overflow-auto rounded-xl bg-ink-900 p-4 font-mono text-[13px] leading-relaxed text-ink-100">
+            <pre className="-mt-1 mb-[18px] max-h-[35dvh] overflow-auto rounded-[14px] bg-q-code px-4 py-3.5 font-mono text-sm leading-relaxed text-q-ink ring-1 ring-inset ring-q-line">
               <code>{q.quizCode}</code>
             </pre>
           )}
 
           {/* 오답 흔들림은 보기 묶음에만 — 제목·시트까지 흔들면 읽기 어렵다. */}
-          <div ref={exerciseRef} className={"mt-1 " + (shake ? "shake" : "")}>
+          <div ref={exerciseRef} className={shake ? "shake" : ""}>
             {renderExercise()}
           </div>
         </article>
@@ -941,12 +963,12 @@ export function QuestionCard() {
         className={
           (!graded && exercise.type === "ox" ? "hidden sm:flex " : "") +
           (graded && !isCorrect ? "max-h-[50dvh] " : "max-h-[45dvh] ") +
-          "-mx-4 flex shrink-0 flex-col bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] " +
+          "-mx-4 flex shrink-0 flex-col px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] " +
           (!graded
-            ? "border-t border-ink-200 pt-3"
-            : // 시트 바탕은 흰색 그대로 — 정답/오답은 위쪽 4px 색 띠와 제목 색으로 구분한다.
-              "feedback-rise rounded-t-2xl border-t-4 pt-4 shadow-sheet " +
-              (isCorrect ? "border-duo-green" : "border-duo-red"))
+            ? // 채점 전엔 바탕 없이 버튼만 — 카드 아래에 검정 버튼 하나가 놓인 느낌.
+              "pt-3"
+            : // 시트는 흰 바탕 + 둥근 위 모서리. 정답/오답은 제목 색(초록/빨강)으로 구분한다.
+              "feedback-rise rounded-t-[24px] bg-white pt-5 shadow-sheet")
         }
       >
         {!graded ? (
@@ -956,18 +978,16 @@ export function QuestionCard() {
                 onClick={handleCheck}
                 disabled={selected === null}
                 className={
-                  "btn-3d min-h-14 w-full rounded-xl border-b-4 px-4 text-base font-extrabold " +
+                  "w-full " +
                   // 비활성은 opacity 트릭이 아니라 진짜 회색으로 갈아끼운다.
                   // (opacity 로 흐리게 하면 배경이 비쳐서 "고장난 버튼"처럼 보인다.)
-                  (selected === null
-                    ? "border-ink-300 bg-ink-200 text-ink-400"
-                    : "border-duo-green-dim bg-duo-green text-white hover:brightness-105")
+                  (selected === null ? BTN_PRIMARY_OFF : BTN_PRIMARY)
                 }
               >
                 확인
               </button>
               {/* 키보드 힌트 — 물리 키보드가 있을 때만 의미가 있어서 sm 이상에서만. */}
-              <p className="mt-1.5 hidden text-center text-xs font-bold text-ink-400 sm:block">
+              <p className="mt-1.5 hidden text-center text-xs font-medium text-q-muted sm:block">
                 {KEY_HINT_BY_TYPE[exercise.type]}
               </p>
             </>
@@ -977,7 +997,7 @@ export function QuestionCard() {
             // (ox 의 "O / X 키" 안내는 키보드가 있는 sm 이상에서만)
             <p
               className={
-                "py-2 text-center text-xs font-bold text-ink-500 " +
+                "py-2 text-center text-[13px] font-medium text-q-muted " +
                 (exercise.type === "ox" ? "hidden sm:block" : "")
               }
             >
@@ -986,21 +1006,15 @@ export function QuestionCard() {
           )
         ) : (
           <div className="mx-auto flex min-h-0 w-full max-w-xl flex-col gap-3">
-            {/* ① 제목 줄 — 정답: 버디 아트 + "정답! 🎉" + 한마디 / 오답: 💡 + "아쉽다!" + 정답 알려주기 */}
+            {/* ① 제목 줄 — 정답: 버디 아트 + "정답이에요" + 한마디 / 오답: "아쉬워요" + 정답 알려주기 */}
             <div className="flex shrink-0 items-start gap-3">
-              {isCorrect ? (
-                buddyArt && (
-                  <pre
-                    aria-hidden
-                    className="max-w-[64px] shrink-0 overflow-hidden text-center font-mono text-xs leading-tight text-ink-900"
-                  >
-                    {buddyArt}
-                  </pre>
-                )
-              ) : (
-                <span className="text-2xl leading-none" aria-hidden>
-                  💡
-                </span>
+              {isCorrect && buddyArt && (
+                <pre
+                  aria-hidden
+                  className="max-w-[64px] shrink-0 overflow-hidden text-center font-mono text-xs leading-tight text-q-ink"
+                >
+                  {buddyArt}
+                </pre>
               )}
               <div className="min-w-0 flex-1">
                 {/* aria-live: 스크린리더가 "정답/오답"을 소리로 알려준다.
@@ -1008,23 +1022,23 @@ export function QuestionCard() {
                 <p
                   aria-live="polite"
                   className={
-                    "flex flex-wrap items-center gap-x-2 gap-y-1 text-xl font-extrabold " +
-                    (isCorrect ? "text-duo-green-ink" : "text-ink-900")
+                    "flex flex-wrap items-center gap-x-2 gap-y-1 text-lg font-extrabold tracking-[-0.02em] " +
+                    (isCorrect ? "text-q-ok" : exercise.type === "speak" ? "text-q-ink" : "text-q-ng")
                   }
                 >
-                  {isCorrect ? "정답! 🎉" : exercise.type === "speak" ? "한 번 더 보면 돼요" : "아쉽다!"}
+                  {isCorrect ? "정답이에요" : exercise.type === "speak" ? "한 번 더 보면 돼요" : "아쉬워요"}
                   <span className="ml-auto flex items-center gap-1.5">
                     <span
                       className={
-                        "rounded-full px-2.5 py-1 font-round text-sm font-extrabold tabular-nums " +
+                        "rounded-lg px-2 py-1 text-[13px] font-bold tabular-nums " +
                         // 오답 XP 는 "흐리게" — 투명도 대신 회색 칩으로(글자 대비 유지).
-                        (isCorrect ? "bg-duo-bee/20 text-duo-bee-ink" : "bg-ink-100 text-ink-500")
+                        (isCorrect ? "bg-q-ok-bg text-q-ok" : "bg-q-btn text-q-ink2")
                       }
                     >
                       +{xpFor(isCorrect, unsure)} XP
                     </span>
                     {isCorrect && combo >= 2 && (
-                      <span className="rounded-full bg-duo-fox/10 px-2.5 py-1 font-round text-sm font-extrabold tabular-nums text-duo-fox-ink">
+                      <span className="rounded-lg bg-q-btn px-2 py-1 text-[13px] font-bold tabular-nums text-q-ink2">
                         🔥 {combo}연속
                       </span>
                     )}
@@ -1032,14 +1046,14 @@ export function QuestionCard() {
                 </p>
                 {isCorrect
                   ? buddyArt && (
-                      <p className="mt-0.5 text-sm font-semibold text-ink-500">
+                      <p className="mt-0.5 text-sm font-medium text-q-muted">
                         “{pickLine(CHEER_RIGHT, q.id + "o")}”
                       </p>
                     )
                   : exercise.type === "match"
-                  ? <p className="mt-0.5 text-base font-semibold text-ink-700">중간에 실수가 있었어요 — 해설로 확인해요</p>
+                  ? <p className="mt-0.5 text-[15px] font-medium text-q-ink2">중간에 실수가 있었어요 — 해설로 확인해요</p>
                   : correctShort && (
-                      <p className="mt-0.5 line-clamp-2 break-keep text-base font-semibold text-ink-700">
+                      <p className="mt-0.5 line-clamp-2 break-keep text-[15px] font-medium text-q-ink2">
                         정답은 「{correctShort}」이에요
                       </p>
                     )}
@@ -1049,17 +1063,17 @@ export function QuestionCard() {
             {/* 채점 직후 본문이 짧아져 지문이 잘려 보이던 문제 —
                 지문을 시트 안으로 데려왔다. (match 는 질문이 4개라 제외) */}
             {isCorrect && exercise.type !== "match" && (
-              <p className="line-clamp-2 shrink-0 text-sm font-semibold leading-snug text-ink-500">
+              <p className="line-clamp-2 shrink-0 break-keep text-[13px] font-medium leading-snug text-q-muted">
                 Q. {q.question}
               </p>
             )}
 
             {/* 해설 — 시트에 남는 공간만 쓰고, 넘치면 여기 안에서만 스크롤한다.
                 (flex-1 min-h-0 → 시트 전체 상한 45dvh 안에 알아서 들어간다) */}
-            <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-ink-200 bg-paper p-4 text-[15px] leading-relaxed text-ink-700">
+            <div className="min-h-0 flex-1 overflow-y-auto break-keep rounded-[14px] bg-q-btn p-4 text-[15px] leading-[1.7] text-q-ink2">
               {q.answer}
               {q.code && (
-                <pre className="mt-3 overflow-x-auto rounded-xl bg-ink-900 p-4 font-mono text-[13px] leading-relaxed text-ink-100">
+                <pre className="mt-3 overflow-x-auto rounded-xl bg-white px-4 py-3 font-mono text-[13px] leading-relaxed text-q-ink ring-1 ring-inset ring-q-line">
                   <code>{q.code}</code>
                 </pre>
               )}
@@ -1069,7 +1083,7 @@ export function QuestionCard() {
                 "사실 몰랐어요" 는 맞혔을 때만 — 누르면 understood 대신 fuzzy 로 기록돼
                 복습 큐에 계속 남는다. (틀렸으면 이미 '모름'으로 기록되니 의미가 없다) */}
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-ink-500">
+              <p className="text-[13px] font-medium text-q-muted">
                 {!isCorrect
                   ? "🔁 복습 목록에 넣었어요"
                   : unsure
@@ -1081,10 +1095,8 @@ export function QuestionCard() {
                   onClick={toggleUnsure}
                   aria-pressed={unsure}
                   className={
-                    "min-h-11 rounded-xl border-2 px-3 text-sm font-bold transition-colors " +
-                    (unsure
-                      ? "border-duo-fox bg-duo-fox/10 text-duo-fox-ink"
-                      : "border-ink-200 bg-white text-ink-500 hover:bg-ink-100")
+                    "q-press min-h-11 rounded-xl px-3 text-[13px] font-bold " +
+                    (unsure ? "bg-q-ink text-white" : "bg-q-btn text-q-ink2 hover:bg-q-hover")
                   }
                 >
                   {unsure ? "✓ 사실 몰랐어요" : "🤔 사실 몰랐어요"}
@@ -1092,15 +1104,9 @@ export function QuestionCard() {
               )}
             </div>
 
-            {/* ③ 다음 — 정답이면 초록, 오답이면 파랑(빨간 CTA 는 "또 틀렸다"는 느낌이라 금지). */}
-            <button
-              onClick={handleContinue}
-              className={
-                "btn-3d min-h-14 w-full shrink-0 rounded-xl border-b-4 px-4 text-base font-extrabold text-white hover:brightness-105 " +
-                (isCorrect ? "border-duo-green-dim bg-duo-green" : "border-accent-dim bg-accent")
-              }
-            >
-              {goesToResult ? "결과 보기 →" : (mode === "lesson" && isLastQuestion ? "다시 도전 →" : "다음 문제 →")}
+            {/* ③ 다음 — 정답/오답 상관없이 검정 Primary (빨간 CTA 는 "또 틀렸다"는 느낌이라 금지). */}
+            <button onClick={handleContinue} className={BTN_PRIMARY + " w-full shrink-0"}>
+              {goesToResult ? "결과 보기" : mode === "lesson" && isLastQuestion ? "다시 도전" : "다음 문제"}
             </button>
           </div>
         )}

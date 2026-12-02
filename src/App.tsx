@@ -333,7 +333,7 @@ function QuizScreen() {
       <div className="flex shrink-0 items-center gap-3">
         <button
           onClick={goHome}
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-xl font-extrabold text-ink-400 transition-colors hover:text-ink-900"
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center text-xl font-bold text-q-muted transition-colors hover:text-q-ink"
           title="그만두고 홈으로"
           aria-label="홈으로"
         >
@@ -342,32 +342,32 @@ function QuizScreen() {
         {isQueueMode ? (
           <>
             {mode === "review" && (
-              <span className="shrink-0 text-sm font-bold text-duo-fox-ink">🔁 복습</span>
+              <span className="shrink-0 text-[13px] font-bold text-q-ink2">🔁 복습</span>
             )}
             {mode === "today" && (
-              <span className="shrink-0 text-sm font-bold text-duo-green">⚡ 오늘</span>
+              <span className="shrink-0 text-[13px] font-bold text-q-ink2">⚡ 오늘</span>
             )}
             {/* 듀오링고식 진행바 — 두꺼운 16px 트랙 + 젤리 하이라이트 (index.css).
                 스크린리더는 색칠된 div 를 못 읽으므로 role/aria 로 "몇 %인지"를 말해준다. */}
             <div
-              className="progress-track flex-1"
+              className="progress-track !h-1.5 flex-1 !bg-q-line"
               role="progressbar"
               aria-label="레슨 진행도"
               aria-valuenow={pct}
               aria-valuemin={0}
               aria-valuemax={100}
             >
-              <div className="progress-fill" style={{ width: `${pct}%` }} />
+              <div className="progress-fill !bg-q-ink" style={{ width: `${pct}%` }} />
             </div>
             {/* 지금 몇 번째 문제인지 — 바만으론 "몇 개 남았지"가 바로 안 읽힌다 */}
-            <span className="shrink-0 font-round text-sm tabular-nums text-ink-500">
+            <span className="shrink-0 text-[13px] font-semibold tabular-nums text-q-muted">
               {lessonIndex + 1} / {lessonQueue.length}
             </span>
             {/* 하트는 레슨 모드에서만 소모되므로 레슨에서만 보여준다 */}
             {mode === "lesson" && <Hearts withTime />}
           </>
         ) : (
-          <span className="flex-1 text-sm font-bold text-ink-500">🎲 랜덤 연습</span>
+          <span className="flex-1 text-[13px] font-bold text-q-ink2">🎲 랜덤 연습</span>
         )}
       </div>
 

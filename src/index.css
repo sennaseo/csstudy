@@ -190,6 +190,21 @@ button {
   cursor: not-allowed;
 }
 
+/* ─── 문제 카드 (QuestionCard) ─────────────────────────────────
+   등장: 살짝 아래에서 떠오르며 나타난다. 누름: 98.5% 로 살짝 작아진다. */
+@keyframes q-enter {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.q-enter {
+  animation: q-enter 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.q-press {
+  transition: background-color 0.15s, opacity 0.2s, box-shadow 0.15s, transform 0.1s;
+}
+.q-press:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
 /* 오답일 때 살짝 좌우로 흔들기 */
 @keyframes shake {
   0%, 100% { transform: translateX(0); }
@@ -383,6 +398,7 @@ button {
   .ring-fill,
   .float-up,
   .feedback-rise,
+  .q-enter,
   .shake {
     animation: none !important;
   }

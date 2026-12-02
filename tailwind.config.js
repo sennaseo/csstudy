@@ -85,6 +85,22 @@ export default {
           "fox-ink": "#C2410C",
           beetle: "#7C3AED", // 레어
         },
+        // 문제 풀이 화면 전용 — 토스풍 차분한 검정·회색·흰색 (QuestionCard.tsx)
+        q: {
+          ink: "#191F28", // 제목·Primary 버튼
+          ink2: "#4E5968", // 해설·보조 글자
+          muted: "#8B95A1", // 번호·캡션
+          line: "#E5E8EB",
+          btn: "#F2F4F6", // 보기 버튼·해설 상자
+          hover: "#E8EBEE",
+          code: "#F6F7F9",
+          ok: "#0E8A55",
+          "ok-bg": "#E7F7EF",
+          "ok-line": "#8FD6B0",
+          ng: "#D6343D",
+          "ng-bg": "#FDEDEE",
+          "ng-line": "#F2A3A8",
+        },
         // 공부노트 상세 화이트보드 마커 4색 (NoteBoard.tsx 전용)
         marker: {
           ink: "#23262E", // 검정 마커 — 본문
@@ -108,6 +124,7 @@ export default {
         card: "0 0 0 1px rgba(17,24,39,0.06), 0 1px 2px rgba(17,24,39,0.06)", // 카드
         chip: "0 1px 2px rgba(17,24,39,0.06)",
         sheet: "0 -8px 24px rgba(17,24,39,0.10)", // 하단 피드백 시트
+        "q-card": "0 1px 2px rgba(25,31,40,.04), 0 16px 40px -18px rgba(25,31,40,.16)", // 문제 카드
       },
       keyframes: {
         // 새 문제 카드가 등장할 때 살짝 튀어오르는 효과
