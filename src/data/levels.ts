@@ -150,6 +150,7 @@ export const LEVEL_OF: Record<string, Level> = {
   "q-net-16": "easy", // 상태코드 첫 자리별 뜻 + 대표 코드 정의 나열
   "q-net-17": "easy", // 메서드+주소 짝 매칭, 값 꺼내는 자리 3가지 (q-spring-2 보다 연결 관점)
   "q-net-18": "normal", // 출처 3요소 비교 → 브라우저가 막는 원리 + 해결 2가지
+  "q-net-19": "easy", // 쿼리 스트링 구조 정의 + 경로 값과 쓰임 구분 + 인코딩 주의
 
   // ─── 데이터베이스 ───
   "q-db-1": "easy", // 키 5종 종류별 정의 나열 (q-db-8 과 같은 규칙)
@@ -236,6 +237,7 @@ export const LEVEL_OF: Record<string, Level> = {
   "q-state-16": "hard", // Zustand vs Redux 비교 + selector 구독 설계 판단
   "q-state-17": "normal", // Flux 단방향 흐름의 순서와 그 이점 설명
   "q-state-18": "hard", // 4종 상태를 어디에 둘지 배치 판단 + 이중 진실 함정
+  "q-state-19": "normal", // URL 상태의 이점 + get 은 문자열|null 함정
 };
 
 /** 레벨로 거른다. 거른 결과가 비면 원본을 돌려준다 (카테고리×레벨 공백 폴백). null 이면 그대로. */

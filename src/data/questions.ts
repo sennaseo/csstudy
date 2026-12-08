@@ -2389,6 +2389,26 @@ public class WebConfig implements WebMvcConfigurer {
 // 포트 기본값: CRA 3000 · Vite 5173 · 스프링부트 8080 · MySQL 3306
 // 배포 땐 보통 화면과 /api 를 한 주소 아래로 묶어서 CORS 자체가 안 생기게 한다`,
   },
+  {
+    id: "q-net-19",
+    category: "네트워크",
+    question: "URL 의 쿼리 스트링(?page=2&q=react)은 어떻게 생겼고, 경로 값(/users/3)과 언제 나눠 쓰나?",
+    answer:
+      "주소 뒤에 붙이는 포스트잇이다. 물음표(?)로 시작해서 '이름=값' 쌍을 &로 이어 붙인다 — /search?q=react&page=2. 경로 값(/users/3)이 '몇 호 집이냐' 처럼 자원 자체를 가리킨다면, 쿼리 스트링은 '그 목록을 어떻게 볼지' 옵션이다 (검색어·페이지·정렬·필터). 그래서 빠져도 기본값으로 동작하는 선택 옵션은 쿼리, 없으면 대상이 안 정해지는 값은 경로에 둔다. 주의 셋: ① 값은 전부 문자열이다 ② 한글·공백·& 같은 특수문자는 퍼센트 인코딩(%EC%..)돼야 하니 직접 이어 붙이지 말고 URLSearchParams 나 axios params 에 맡긴다 ③ 주소창·서버 로그에 그대로 남으니 비밀번호·토큰은 절대 넣지 않는다 (그건 POST 바디나 헤더로).",
+    code: `// 구조:  https://shop.com/products?category=book&page=2&sort=new
+//        └ 경로(자원) ─────┘ └ 쿼리 스트링 (이름=값, & 로 연결) ┘
+
+// ❌ 직접 이어 붙이기 — "c++ & java" 같은 값이 깨진다
+fetch("/api/search?q=" + keyword);
+
+// ✅ 인코딩을 맡긴다
+const params = new URLSearchParams({ q: "c++ & java", page: "2" });
+fetch(\`/api/search?\${params}\`); // q=c%2B%2B+%26+java&page=2
+axios.get("/api/search", { params: { q: "c++ & java", page: 2 } }); // 같은 결과
+
+// 읽기 (브라우저)
+new URLSearchParams(location.search).get("page"); // "2" (문자열!)`,
+  },
   // ─── 데이터베이스 ──────────────────────────────────────
   {
     id: "q-db-1",
@@ -3931,6 +3951,23 @@ const { data: posts } = useQuery({ queryKey: ["posts", page], ... });
 const page = useSearchParams().get("page");     // URL 상태
 const theme = useAppStore((s) => s.theme);      // 클라이언트 전역`,
   },
+  {
+    id: "q-state-19",
+    category: "상태관리",
+    question: "useSearchParams 는 무엇이고, 왜 검색어·페이지를 useState 대신 URL 에 두나?",
+    answer:
+      "URL 주소창을 '공용 메모장' 으로 쓰는 훅이다. useState 는 내 컴포넌트 서랍 속 메모라서 새로고침하거나 링크를 보내면 사라지지만, ?q=react&page=2 처럼 주소(쿼리 스트링)에 적어 두면 새로고침·뒤로가기·링크 공유를 해도 같은 화면이 재현된다. 읽기는 searchParams.get(\"page\") — 값은 항상 문자열이라 숫자는 Number() 로 바꾸고, 없으면 null 이니 기본값을 준다. 쓰기는 setSearchParams 로 하고, 바뀌면 URL 과 화면이 함께 갱신된다 (React Router 기준. Next.js 는 읽기 전용이라 router.push 로 바꾼다).",
+    code: `const [searchParams, setSearchParams] = useSearchParams();
+
+// 읽기 — 항상 문자열 | null
+const page = Number(searchParams.get("page") ?? 1);
+
+// 쓰기 — 다른 파라미터(q 등)는 유지하고 page 만 바꾸기
+setSearchParams((prev) => {
+  prev.set("page", String(page + 1));
+  return prev;
+});`,
+  },
 ];
 
 /** 카테고리 목록 — UI 필터에서 사용. Category union 과 동기화 유지. */
@@ -4014,6 +4051,7 @@ export const SUMMARIES: Record<string, string> = {
   "q-net-16": "4xx 는 요청한 쪽 잘못이고 5xx 는 서버 쪽 잘못이다",
   "q-net-17": "요청은 메서드와 주소 짝이 맞는 컨트롤러 메서드와 만난다",
   "q-net-18": "포트가 다르면 다른 출처라 브라우저가 CORS 로 응답을 막는다",
+  "q-net-19": "쿼리 스트링은 ? 뒤에 이름=값을 & 로 잇는 선택 옵션 자리다",
   "q-db-1": "슈퍼키에서 군더더기를 뺀 최소 조합이 후보키가 된다",
   "q-db-2": "이상현상은 한 테이블에 정보를 몰아넣어 생기는 부작용이다",
   "q-db-3": "정규화는 원자값 부분종속 이행종속을 차례로 걷어낸다",
@@ -4089,6 +4127,7 @@ export const SUMMARIES: Record<string, string> = {
   "q-state-16": "주스탠드는 셀렉터로 필요한 조각만 구독해 리렌더를 줄인다",
   "q-state-17": "플럭스는 상태를 바꾸는 입구를 하나로 두고 한 방향만 흐른다",
   "q-state-18": "서버 데이터를 전역 스토어에 복사하면 이중 진실이 생긴다",
+  "q-state-19": "검색어·페이지를 URL 에 두면 새로고침·공유해도 화면이 재현된다",
   "q-java-1": "자바는 바이트코드로 번역돼 JVM 이 있는 곳이면 다 돈다",
   "q-java-2": "클래스는 설계도고 객체는 그 설계도로 찍어낸 실체다",
   "q-java-3": "상속은 부모 능력을 물려받고 인터페이스는 직접 구현한다",
