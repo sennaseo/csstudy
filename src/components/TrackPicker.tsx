@@ -67,8 +67,6 @@ export const LEVELS: Array<{ level: Level | null; emoji: string; label: string }
 export function TrackPicker() {
   const activeTrack = useStudyStore((s) => s.activeTrack);
   const setTrack = useStudyStore((s) => s.setTrack);
-  const activeLevel = useStudyStore((s) => s.activeLevel);
-  const setLevel = useStudyStore((s) => s.setLevel);
 
   return (
     // <details> 안에 들어가므로 카드 테두리 없이 위 여백만 (카드 중첩 방지)
@@ -100,17 +98,26 @@ export function TrackPicker() {
       <p className="mb-2 mt-3 text-xs font-semibold text-ink-500">
         난이도
       </p>
-      <div className="flex items-stretch gap-2">
-        {LEVELS.map(({ level, emoji, label }) => (
-          <TrackChip
-            key={label}
-            active={activeLevel === level}
-            emoji={emoji}
-            label={label}
-            onClick={() => setLevel(level)}
-          />
-        ))}
-      </div>
+      <LevelPicker />
+    </div>
+  );
+}
+
+/** 난이도 칩 한 줄 — 홈에서는 이것만 따로 쓴다. */
+export function LevelPicker() {
+  const activeLevel = useStudyStore((s) => s.activeLevel);
+  const setLevel = useStudyStore((s) => s.setLevel);
+  return (
+    <div className="flex items-stretch gap-2">
+      {LEVELS.map(({ level, emoji, label }) => (
+        <TrackChip
+          key={label}
+          active={activeLevel === level}
+          emoji={emoji}
+          label={label}
+          onClick={() => setLevel(level)}
+        />
+      ))}
     </div>
   );
 }
