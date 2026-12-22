@@ -7,7 +7,7 @@
 // 비유: 항상 새 신문을 사되, 못 사는 날엔 어제 신문을 본다.
 // =============================================================
 
-const CACHE_NAME = "csstudy-v3";
+const CACHE_NAME = "csstudy-v4";
 
 // 설치 즉시 담아둘 최소한의 자산(앱 셸).
 // 이게 없으면 "설치 → 비행기 모드 → 첫 실행"이 빈 화면이 된다.
@@ -23,6 +23,12 @@ const SHELL = [
   "./mascot.html",
   "./manifest.webmanifest",
   "./icon-192.png",
+  // 앱 내장 폰트 — 없으면 오프라인 첫 실행에서 시스템 글꼴로 떨어진다
+  "./fonts/Pretendard-Regular.subset.woff2",
+  "./fonts/Pretendard-SemiBold.subset.woff2",
+  "./fonts/Pretendard-Bold.subset.woff2",
+  "./fonts/Pretendard-ExtraBold.subset.woff2",
+  "./fonts/Gaegu-Bold.woff2",
   // 마스코트 — 헤더 로고·퀘스트·오늘의 밈 카드. 없으면 오프라인에서 깨진 이미지로 뜬다
   "./mascot/face-happy.png",
   "./mascot/face-sad.png",
