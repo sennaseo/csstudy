@@ -63,6 +63,7 @@ let time = 0;
 // OS 의 "동작 줄이기"를 켠 사람에겐 처음부터 멈춘 자세로 (부모가 따로 알려줄 필요 없게)
 let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let timedExpr = null, timedUntil = 0;
+let sleeping = false; // 부모가 'sleep' 메시지로 켠다 → 눈 감은 얼굴 유지
 let nextBlink = 2 + rand() * 4;
 let nextTwitch = 8;
 let twitchT = -1, twitchEar = 0;
@@ -137,7 +138,7 @@ function update(dt) {
     if (twitchT >= 0.3) twitchT = -1;
   }
 
-  const expr = q.get('expr') || (pointer?.mode === 'pet' ? 'happy' : timedExpr || eater.state.face || 'normal');
+  const expr = q.get('expr') || (pointer?.mode === 'pet' ? 'happy' : sleeping ? 'blink' : timedExpr || eater.state.face || 'normal');
   if (expr !== currentExpr && EXPRESSIONS.includes(expr)) {
     currentExpr = expr;
     cat.setExpr(expr);
@@ -198,6 +199,7 @@ window.handleMessage = (msg) => {
     if (m.type === 'pulse') pulse();
     else if (m.type === 'reduceMotion') reduceMotion = !!m.value;
     else if (m.type === 'mode') setMode(m.value === 'eat');
+    else if (m.type === 'sleep') sleeping = !!m.value;
     else if (m.type === 'pause') pause();
     else if (m.type === 'resume') resume();
     kick();
