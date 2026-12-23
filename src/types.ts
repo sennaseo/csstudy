@@ -111,7 +111,7 @@ export interface QuizChoice {
 // → switch(ex.type) 하면 TS 가 각 분기에서 필요한 필드를 자동으로 좁혀준다.
 
 /** 출제 가능한 유형들. */
-export type ExerciseType = "choice" | "blank" | "ox" | "typing" | "speak" | "match";
+export type ExerciseType = "choice" | "blank" | "ox" | "typing" | "speak" | "match" | "code" | "order" | "fill";
 
 /** 객관식: 보기 4개 중 맞는 설명 고르기 (기존 방식). */
 export interface ChoiceExercise {
@@ -172,7 +172,41 @@ export interface MatchExercise {
 }
 
 /** 모든 유형의 합집합 — 스토어가 들고 있는 "현재 출제 형태". */
+/**
+ * 코드 고르기: 문제 내용을 코드로 잘 나타낸 것을 4칸 중에서 고른다.
+ * code = 고를 때 보여주는 코드(주석을 뺀 것 — 주석에 답이 적혀 있는 경우가 많다),
+ * full = 채점 뒤 모달에서 보여주는 원본(주석 포함).
+ */
+export interface CodeExercise {
+  type: "code";
+  options: { qid: string; code: string; full: string; correct: boolean }[];
+}
+
+/**
+ * 코드 순서 맞추기: 예시 코드의 한 덩어리(4~7줄)를 섞어 두고, 줄을 눌러 올바른 순서로 쌓는다.
+ * lines = 정답 순서. 같은 줄(예: "}")이 여러 번 나와도 글자가 같으면 어느 쪽을 써도 맞다.
+ */
+export interface OrderExercise {
+  type: "order";
+  lines: string[];
+  shuffled: { id: number; text: string }[];
+}
+
+/**
+ * 코드 빈칸 채우기: 코드 몇 줄에서 식별자·키워드 2~3개를 뚫고, 아래 토큰 키보드로 채운다.
+ * lines = 줄마다 [글자 조각 | 빈칸 번호] 배열. answers[i] = i번 빈칸의 정답. bank = 키보드 토큰(정답 + 헷갈리는 것).
+ */
+export interface FillExercise {
+  type: "fill";
+  lines: Array<Array<string | { blank: number }>>;
+  answers: string[];
+  bank: string[];
+}
+
 export type Exercise =
+  | FillExercise
+  | OrderExercise
+  | CodeExercise
   | ChoiceExercise
   | BlankExercise
   | OxExercise

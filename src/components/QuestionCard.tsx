@@ -31,21 +31,27 @@
 // =============================================================
 
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useStudyStore } from "../store/useStudyStore";
 import type {
   BlankExercise,
   ChoiceExercise,
+  CodeExercise,
+  FillExercise,
   MatchExercise,
+  OrderExercise,
   OxExercise,
   Question,
   TypingExercise,
 } from "../types";
 import { findCharacter, stageOf } from "../data/characters";
-import { gradeTyping, keyTermsOf, shuffle, summaryOf } from "../utils/exercise";
+import { gradeOrder, gradeTyping, keyTermsOf, shuffle, summaryOf } from "../utils/exercise";
 import { intervalOf } from "../utils/srs";
 import { Confetti } from "./Confetti";
 import { addCookie } from "./MascotStage";
 import { playSound, isMuted, toggleMute, vibrate } from "../utils/sound";
+import { useBack } from "../utils/useBack";
+import { useDialog } from "../utils/useDialog";
 
 // ─── XP 표시값 — 스토어의 XP_BY_STATUS 와 같은 값을 쓴다 ───
 // ⚠️ 스토어의 XP_BY_STATUS 가 export 가 아니라서 지금은 여기 상수로 둔다.
@@ -133,6 +139,9 @@ const PROMPT_BY_TYPE: Record<string, string> = {
   typing: "직접 입력",
   speak: "내 말로 설명",
   match: "짝 맞추기",
+  code: "코드 고르기",
+  order: "코드 순서 맞추기",
+  fill: "코드 빈칸 채우기",
 };
 
 /** 하단 키보드 단축키 안내 — 물리 키보드가 있는 sm 이상에서만 보인다. */
@@ -142,12 +151,15 @@ const KEY_HINT_BY_TYPE: Record<string, string> = {
   ox: "O / X 키로 바로 채점돼요",
 };
 
-/** 자체 제출 버튼이 있는 유형(typing/speak/match)의 하단 한 줄.
+/** 자체 제출 버튼이 있는 유형(typing/speak/match/code/order/fill)의 하단 한 줄.
  *  "위에서 답을 제출해주세요" 같은 빈 안내 대신, 그 유형에서 진짜 필요한 팁을 준다. */
 const SUBMIT_HINT_BY_TYPE: Record<string, string> = {
   typing: "입력하고 Enter — 오타 1글자는 봐줘요",
   speak: "직접 써본 뒤 정답과 나란히 비교해요",
   match: "4쌍을 모두 연결하면 자동으로 채점돼요",
+  code: "질문에 맞는 코드를 골라요 — 🔍 로 전체 보기",
+  order: "줄을 눌러 위로 쌓아요 — 괄호와 들여쓰기가 단서",
+  fill: "채운 칸을 누르면 다시 비워져요",
 };
 
 /** 문장 상자(빈칸·타이핑·OX·매칭 공통) — 흰 카드 안의 연회색 상자. */
@@ -552,6 +564,367 @@ function SpeakView({ q, onGrade }: { q: Question; onGrade: (correct: boolean) =>
   );
 }
 
+// ─── ⑦ 코드 고르기 ─────────────────────────────────────────
+// 2×2 칸마다 코드 미리보기(앞 몇 줄 + 아래 흐림). 칸을 누르면 고르고, 🔍 를 누르면 모달로 전체 코드.
+// 고를 때는 주석을 뺀 코드, 채점 뒤엔 주석까지 든 원본을 모달에서 볼 수 있다(주석이 곧 해설).
+
+/** 코드 전체 보기 모달 — 줄 번호가 붙은 코드 판. */
+function CodeModal({
+  code,
+  title,
+  onClose,
+  onPick,
+}: {
+  code: string;
+  title: string;
+  onClose: () => void;
+  onPick?: () => void;
+}) {
+  useBack(onClose, true);
+  const dialogRef = useDialog<HTMLDivElement>(onClose);
+  const lines = code.split("\n");
+  // body 로 빼서 그린다 — 문제 카드의 등장·흔들림 애니메이션(transform) 안에 두면 fixed 가 화면이 아니라 카드에 붙는다.
+  return createPortal(
+    <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-50 flex flex-col justify-end outline-none sm:items-center sm:justify-center" role="dialog" aria-modal="true" aria-label={title}>
+      <div aria-hidden onClick={onClose} className="absolute inset-0 bg-q-ink/50" />
+      <div className="relative mx-auto flex max-h-[85dvh] w-full max-w-xl animate-slide-up flex-col gap-3 rounded-t-[24px] bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-sheet sm:rounded-[24px]">
+        <div className="flex items-center justify-between px-1">
+          <span className="text-[15px] font-bold text-q-ink">{title}</span>
+          <button onClick={onClose} aria-label="닫기" className="q-press min-h-11 rounded-xl bg-q-btn px-4 text-sm font-bold text-q-ink2">
+            닫기
+          </button>
+        </div>
+        <div className="min-h-0 overflow-auto rounded-[14px] bg-q-code py-3 ring-1 ring-inset ring-q-line">
+          <pre className="font-mono text-[12.5px] leading-relaxed text-q-ink">
+            {lines.map((l, i) => (
+              <div key={i} className="flex">
+                <span className="w-9 shrink-0 select-none pr-3 text-right text-q-muted">{i + 1}</span>
+                <span className="whitespace-pre pr-4">{l || " "}</span>
+              </div>
+            ))}
+          </pre>
+        </div>
+        {onPick && (
+          <button
+            onClick={onPick}
+            className={BTN_PRIMARY}
+          >
+            이 코드 고르기
+          </button>
+        )}
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+function CodeView({ ex, onGrade }: { ex: CodeExercise; onGrade: (correct: boolean) => void }) {
+  const graded = useStudyStore((s) => s.graded);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [zoom, setZoom] = useState<number | null>(null); // 모달로 연 칸 번호
+
+  const submit = () => {
+    const opt = ex.options.find((o) => o.qid === picked);
+    if (!opt || graded) return;
+    onGrade(opt.correct);
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-2 gap-3">
+        {ex.options.map((o, i) => {
+          const isPicked = picked === o.qid;
+          const st: DotState = graded ? (o.correct ? "right" : isPicked ? "wrong" : "dim") : isPicked ? "picked" : "idle";
+          const tone = graded
+            ? o.correct
+              ? "bg-q-ok-bg ring-2 ring-q-ok-line"
+              : isPicked
+              ? "bg-q-ng-bg ring-2 ring-q-ng-line"
+              : "bg-q-btn opacity-60"
+            : isPicked
+            ? "bg-white ring-2 ring-q-ink"
+            : "bg-q-btn";
+          return (
+            <div key={o.qid} className={"relative min-w-0 rounded-[14px] transition-shadow " + tone}>
+              {/* 아래로 갈수록 흐려져서(mask) "더 있다"는 느낌 — 전체는 돋보기로 */}
+              <button
+                type="button"
+                onClick={() => {
+                  if (graded) return setZoom(i);
+                  playSound("click");
+                  setPicked(o.qid);
+                }}
+                aria-pressed={isPicked}
+                aria-label={`${i + 1}번 코드 ${graded ? "보기" : "고르기"}`}
+                className="flex h-44 w-full flex-col items-start overflow-hidden rounded-[14px] p-3 pt-11 text-left [mask-image:linear-gradient(to_bottom,black_70%,transparent)]"
+              >
+                <pre className="whitespace-pre font-mono text-[10.5px] leading-[1.45] text-q-ink">{o.code}</pre>
+              </button>
+              <span className="pointer-events-none absolute left-2.5 top-2.5 flex items-center gap-1.5">
+                <NumBadge state={st} index={i + 1} />
+                <Mark state={st} />
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoom(i)}
+                aria-label={`${i + 1}번 코드 전체 보기`}
+                className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl text-sm"
+              >
+                🔍
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {!graded && (
+        <button
+          onClick={submit}
+          disabled={!picked}
+          className={"w-full " + (picked ? BTN_PRIMARY : BTN_PRIMARY_OFF)}
+        >
+          확인
+        </button>
+      )}
+
+      {zoom !== null && (
+        <CodeModal
+          title={`${zoom + 1}번 코드${graded ? (ex.options[zoom].correct ? " — 정답 (주석 포함)" : " — 주석 포함") : ""}`}
+          code={graded ? ex.options[zoom].full : ex.options[zoom].code}
+          onClose={() => setZoom(null)}
+          onPick={
+            graded
+              ? undefined
+              : () => {
+                  setPicked(ex.options[zoom].qid);
+                  setZoom(null);
+                }
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+// ─── ⑧ 코드 순서 맞추기 ────────────────────────────────────
+// 섞인 코드 줄을 아래(줄 더미)에서 눌러 위(코드 판)에 차례로 쌓는다. 쌓인 줄을 누르면 다시 내려간다.
+// 휴대폰에서 끌어다 놓기는 손가락이 코드를 가려서, 누르기로 했다.
+
+function OrderView({ ex, onGrade }: { ex: OrderExercise; onGrade: (correct: boolean) => void }) {
+  const graded = useStudyStore((s) => s.graded);
+  const [placed, setPlaced] = useState<number[]>([]); // 쌓은 줄 id 순서
+  const byId = new Map(ex.shuffled.map((it) => [it.id, it.text]));
+  const answer = placed.map((id) => byId.get(id)!);
+  const full = placed.length === ex.lines.length;
+  const correct = graded && gradeOrder(answer, ex.lines);
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* 코드 판 — 쌓인 줄 + 남은 빈 줄 자리 */}
+      <div className="rounded-[14px] bg-q-code p-3 ring-1 ring-inset ring-q-line font-mono text-[12.5px] leading-relaxed">
+        {ex.lines.map((_, i) => {
+          const id = placed[i];
+          const text = id === undefined ? null : byId.get(id)!;
+          const ok = graded && text !== null && text.trim() === ex.lines[i].trim();
+          return (
+            <button
+              key={i}
+              type="button"
+              disabled={graded || id === undefined}
+              onClick={() => setPlaced((p) => p.filter((x) => x !== id))}
+              className={
+                "flex min-h-8 w-full items-start gap-2 rounded-md px-1.5 py-1.5 text-left " +
+                (text === null
+                  ? "border border-dashed border-q-line"
+                  : graded
+                  ? ok
+                    ? "bg-q-ok-bg"
+                    : "bg-q-ng-bg"
+                  : "bg-white active:bg-q-hover")
+              }
+            >
+              <span className="w-5 shrink-0 select-none text-right text-q-muted">{i + 1}</span>
+              <span className="min-w-0 whitespace-pre-wrap break-all text-q-ink">{text ?? " "}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 줄 더미 — 아직 안 쓴 줄 */}
+      {!graded && (
+        <div className="flex flex-col gap-2">
+          {ex.shuffled
+            .filter((it) => !placed.includes(it.id))
+            .map((it) => (
+              <button
+                key={it.id}
+                type="button"
+                onClick={() => {
+                  playSound("click");
+                  setPlaced((p) => [...p, it.id]);
+                }}
+                className="q-press min-h-11 rounded-xl bg-q-btn px-3.5 py-2 text-left font-mono text-[13px] text-q-ink hover:bg-q-hover"
+              >
+                <span className="whitespace-pre-wrap break-all">{it.text.trim()}</span>
+              </button>
+            ))}
+        </div>
+      )}
+
+      {graded && !correct && (
+        <div className="flex flex-col gap-1.5">
+          <span className="px-1 text-[13px] font-bold text-q-ok">정답 순서</span>
+          <pre className="overflow-x-auto rounded-[14px] bg-q-ok-bg p-3 font-mono text-[12.5px] leading-relaxed text-q-ink ring-[1.5px] ring-inset ring-q-ok-line">
+            {ex.lines.join("\n")}
+          </pre>
+        </div>
+      )}
+
+      {!graded && (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setPlaced([])}
+            disabled={placed.length === 0}
+            className="q-press min-h-[54px] rounded-[14px] bg-q-btn px-5 text-base font-bold text-q-ink disabled:text-q-muted"
+          >
+            다시
+          </button>
+          <button
+            type="button"
+            onClick={() => onGrade(gradeOrder(answer, ex.lines))}
+            disabled={!full}
+            className={"flex-1 " + (full ? BTN_PRIMARY : BTN_PRIMARY_OFF)}
+          >
+            확인
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── ⑨ 코드 빈칸 채우기 (토큰 키보드) ──────────────────────
+// 코드 판의 빈칸을 아래 토큰 키보드로 채운다. 지금 채울 칸은 검정 테두리다.
+// 토큰을 누르면 첫 빈 칸에 들어가고, 채운 칸을 누르면 비워진다. ⌫ = 마지막 채운 칸 지우기, ↺ = 전부 비우기.
+
+function FillView({ ex, onGrade }: { ex: FillExercise; onGrade: (correct: boolean) => void }) {
+  const graded = useStudyStore((s) => s.graded);
+  const [filled, setFilled] = useState<(string | null)[]>(() => ex.answers.map(() => null));
+  const [order, setOrder] = useState<number[]>([]); // 채운 순서 (⌫ 용)
+  const nextEmpty = filled.findIndex((f) => f === null);
+  const full = nextEmpty === -1;
+
+  const put = (tok: string) => {
+    if (graded || full) return;
+    playSound("click");
+    setFilled((f) => f.map((x, i) => (i === nextEmpty ? tok : x)));
+    setOrder((o) => [...o, nextEmpty]);
+  };
+  const clear = (i: number) => {
+    if (graded) return;
+    setFilled((f) => f.map((x, j) => (j === i ? null : x)));
+    setOrder((o) => o.filter((j) => j !== i));
+  };
+  const backspace = () => {
+    const last = order[order.length - 1];
+    if (last !== undefined) clear(last);
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      {/* 코드 판 */}
+      <div className="overflow-x-auto rounded-[14px] bg-q-code p-4 font-mono text-[13px] leading-[2.3] text-q-ink ring-1 ring-inset ring-q-line">
+        {ex.lines.map((line, li) => (
+          <div key={li} className="whitespace-pre">
+            {line.map((part, pi) => {
+              if (typeof part === "string") return <span key={pi}>{part}</span>;
+              const i = part.blank;
+              const v = filled[i];
+              const ok = graded && v === ex.answers[i];
+              const width = `${Math.max(ex.answers[i].length, 3) + 1.5}ch`;
+              return (
+                <button
+                  key={pi}
+                  type="button"
+                  onClick={() => clear(i)}
+                  disabled={graded || v === null}
+                  style={{ minWidth: width }}
+                  className={
+                    "mx-0.5 inline-block rounded-md border-2 px-1 text-center align-middle leading-6 " +
+                    (graded
+                      ? ok
+                        ? "border-q-ok-line bg-q-ok-bg text-q-ok"
+                        : "border-q-ng-line bg-q-ng-bg text-q-ng"
+                      : v !== null
+                      ? "border-q-ink bg-white font-bold text-q-ink"
+                      : i === nextEmpty
+                      ? "border-q-ink bg-white"
+                      : "border-dashed border-q-muted")
+                  }
+                >
+                  {v ?? " "}
+                </button>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+
+      {/* 틀린 칸의 정답 */}
+      {graded && filled.some((v, i) => v !== ex.answers[i]) && (
+        <p className="px-1 font-mono text-[13px] font-bold text-q-ok">
+          정답: {ex.answers.map((a, i) => `${i + 1}) ${a}`).join("   ")}
+        </p>
+      )}
+
+      {/* 토큰 키보드 */}
+      {!graded && (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-end gap-2">
+            <button type="button" onClick={() => { setFilled(ex.answers.map(() => null)); setOrder([]); }} aria-label="전부 비우기" className="flex q-press h-11 w-11 items-center justify-center rounded-xl bg-q-btn text-lg text-q-ink2">
+              ↺
+            </button>
+            <button type="button" onClick={backspace} aria-label="마지막 칸 지우기" className="flex q-press h-11 w-11 items-center justify-center rounded-xl bg-q-btn text-base text-q-ink2">
+              ⌫
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {ex.bank.map((tok) => {
+              const used = filled.includes(tok);
+              return (
+                <button
+                  key={tok}
+                  type="button"
+                  onClick={() => put(tok)}
+                  disabled={used || full}
+                  className={
+                    "q-press min-h-11 rounded-xl bg-q-btn px-3.5 font-mono text-[14px] " +
+                    (used ? "text-q-muted opacity-50" : "font-medium text-q-ink hover:bg-q-hover")
+                  }
+                >
+                  {tok}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {!graded && (
+        <button
+          type="button"
+          onClick={() => onGrade(filled.every((v, i) => v === ex.answers[i]))}
+          disabled={!full}
+          className={"w-full " + (full ? BTN_PRIMARY : BTN_PRIMARY_OFF)}
+        >
+          확인
+        </button>
+      )}
+    </div>
+  );
+}
+
 // ─── ⑥ 선 연결하기 (매칭) ──────────────────────────────────
 
 // 왜 2열을 버렸나 — 360px 2열은 셀 폭 141px라 27자짜리 요약도 3줄이 된다.
@@ -830,6 +1203,12 @@ export function QuestionCard() {
         return <SpeakView q={q} onGrade={handleGrade} />;
       case "match":
         return <MatchView ex={exercise} onGrade={handleGrade} />;
+      case "code":
+        return <CodeView ex={exercise} onGrade={handleGrade} />;
+      case "order":
+        return <OrderView ex={exercise} onGrade={handleGrade} />;
+      case "fill":
+        return <FillView ex={exercise} onGrade={handleGrade} />;
     }
   };
 
@@ -1052,6 +1431,12 @@ export function QuestionCard() {
                     )
                   : exercise.type === "match"
                   ? <p className="mt-0.5 text-[15px] font-medium text-q-ink2">중간에 실수가 있었어요 — 해설로 확인해요</p>
+                  : exercise.type === "code"
+                  ? <p className="mt-0.5 break-keep text-[15px] font-medium text-q-ink2">초록 칸이 정답이에요 — 칸을 누르면 주석까지 볼 수 있어요</p>
+                  : exercise.type === "fill"
+                  ? <p className="mt-0.5 break-keep text-[15px] font-medium text-q-ink2">정답은 「{exercise.answers.join(" · ")}」이에요</p>
+                  : exercise.type === "order"
+                  ? <p className="mt-0.5 break-keep text-[15px] font-medium text-q-ink2">빨간 줄의 자리가 틀렸어요 — 정답 순서를 확인해요</p>
                   : correctShort && (
                       <p className="mt-0.5 line-clamp-2 break-keep text-[15px] font-medium text-q-ink2">
                         정답은 「{correctShort}」이에요

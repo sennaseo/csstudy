@@ -6,18 +6,21 @@
 //   ② 난이도 카드 — 칩 한 줄 (.glass 글래스모피즘, 뒤에 옅은 색 번짐을 깐다)
 //   ③ 맨 아래 버튼 줄 — [시작 버튼][📚 복습 아이콘]
 // 예전 카드들(퀘스트 밈·버디·미션·실무·복습·운세·트랙)은 홈에서 뺐다. 파일은 남아 있다.
+// 복습 아이콘은 "무엇을 틀렸나" 목록(ReviewZone)을 먼저 띄우고, 거기서 복습을 시작한다.
 // 복습 아이콘은 밀린 복습이 없으면 흐리게 꺼진다(개수 배지는 있을 때만).
 // =============================================================
 
+import { useState } from "react";
 import { DAILY_GOAL, useStudyStore } from "../store/useStudyStore";
 import { MascotStage } from "./MascotStage";
+import { ReviewZone } from "./ReviewZone";
 import { LevelPicker } from "./TrackPicker";
 
 export function HomeScreen() {
   const count = useStudyStore((s) => s.getTodayCount());
   const startToday = useStudyStore((s) => s.startToday);
   const reviewCount = useStudyStore((s) => s.getReviewCount());
-  const startReview = useStudyStore((s) => s.startReview);
+  const [reviewOpen, setReviewOpen] = useState(false); // 복습 존(틀린 문제 목록)
 
   const isDone = count >= DAILY_GOAL;
   const left = DAILY_GOAL - count;
@@ -48,7 +51,7 @@ export function HomeScreen() {
         </button>
         <button
           type="button"
-          onClick={startReview}
+          onClick={() => setReviewOpen(true)}
           disabled={reviewCount === 0}
           aria-label={`복습하기 (${reviewCount}개)`}
           title="복습하기"
@@ -62,6 +65,7 @@ export function HomeScreen() {
           )}
         </button>
       </div>
+      {reviewOpen && <ReviewZone onClose={() => setReviewOpen(false)} />}
     </>
   );
 }
