@@ -35,8 +35,10 @@ import { RewardOverlay } from "./components/RewardOverlay";
 import { SyncSettings } from "./components/SyncSettings";
 import { TabBar } from "./components/TabBar";
 import { TrackProgress } from "./components/TrackPicker";
+import { WidgetPicker } from "./components/WidgetPicker";
 import { MAX_HEARTS, useStudyStore } from "./store/useStudyStore";
 import { useBack } from "./utils/useBack";
+import { pushToWidget } from "./utils/widgetCards";
 
 // 하트 1개가 차는 데 걸리는 시간. 스토어의 HEART_REGEN_MS 와 같은 값인데
 // 그쪽이 export 가 아니라 여기서 한 번 더 적었다 — "읽기 전용" 사본이다.
@@ -127,7 +129,7 @@ function HeartWarning() {
  *
  *  App.tsx 안의 로컬 함수인 이유: 하트 행이 이 파일의 <Hearts withTime /> 을
  *  재사용해야 하는데, 별도 파일로 빼면 App ↔ MyScreen 순환 import 가 된다. */
-function MyScreen({ onOpenDeck }: { onOpenDeck: () => void }) {
+function MyScreen({ onOpenDeck, onOpenWidget }: { onOpenDeck: () => void; onOpenWidget: () => void }) {
   const setTab = useStudyStore((s) => s.setTab);
   return (
     <div className="divide-y divide-ink-200 rounded-2xl border border-ink-200 bg-white">
@@ -165,6 +167,17 @@ function MyScreen({ onOpenDeck }: { onOpenDeck: () => void }) {
         <span className="shrink-0 text-lg font-extrabold text-ink-400">›</span>
       </button>
 
+      <button
+        onClick={onOpenWidget}
+        className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors active:bg-ink-100"
+      >
+        <span className="min-w-0">
+          <span className="block text-sm font-extrabold text-ink-900">📌 위젯 단어 고르기</span>
+          <span className="block text-xs text-ink-500">홈 화면 위젯에 띄울 단어만 골라 두기</span>
+        </span>
+        <span className="shrink-0 text-lg font-extrabold text-ink-400">›</span>
+      </button>
+
       <div className="flex min-h-14 items-center justify-between px-4 py-3">
         <span className="text-sm font-extrabold text-ink-900">☁️ 클라우드 동기화</span>
         <SyncSettings />
@@ -186,6 +199,9 @@ function TabsScreen() {
     () => new URLSearchParams(window.location.search).get("open") === "deck",
   );
   const startToday = useStudyStore((s) => s.startToday);
+  const [isWidgetOpen, setIsWidgetOpen] = useState(false); // 위젯 단어 고르기 화면
+  // 앱을 켤 때 고른 목록을 위젯 저장소와 한 번 맞춘다 (앱 업데이트·재설치 뒤 어긋남 방지).
+  useEffect(() => pushToWidget(), []);
   // 실무 탭 안의 두 판(백엔드 조립 / 정규화 실습) 중 어느 쪽을 보고 있나.
   // 앱을 껐다 켜면 기본(백엔드)으로 돌아가도 상관없어서 스토어가 아닌 로컬 상태로 충분하다.
   const [practiceMode, setPracticeMode] = useState<"backend" | "normalize">("backend");
@@ -294,11 +310,18 @@ function TabsScreen() {
 
       {tab === "collection" && <CollectionBook />}
 
-      {tab === "my" && <MyScreen onOpenDeck={() => setIsDeckOpen(true)} />}
+      {tab === "my" && <MyScreen onOpenDeck={() => setIsDeckOpen(true)} onOpenWidget={() => setIsWidgetOpen(true)} />}
 
       {/* 단어장 — 마이 탭에서 여는 모달. 탭과 무관하게 마운트해 둬서
           ?open=deck 로 들어왔을 때도 어느 탭에서든 열린다. */}
-      {isDeckOpen && <CardDeck onClose={() => setIsDeckOpen(false)} />}
+      {isDeckOpen && (
+        <CardDeck
+          onClose={() => setIsDeckOpen(false)}
+          onOpenWidget={() => setIsWidgetOpen(true)}
+          covered={isWidgetOpen}
+        />
+      )}
+      {isWidgetOpen && <WidgetPicker onClose={() => setIsWidgetOpen(false)} />}
 
       {/* 하단 탭바 — fixed 라 본문 흐름에서 빠진다.
           가려지는 만큼은 <main> 의 pb 로 비워준다. */}
